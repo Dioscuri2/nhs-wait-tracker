@@ -28,7 +28,18 @@ DEFAULT_OUTPUT   = "wait_times.json"
 DELAY_SECONDS    = 2.5
 
 
+BROWSER_UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+              "(KHTML, like Gecko) Chrome/131.0 Safari/537.36")
+
+
 def scrape_page(url: str) -> str:
+    # Checked 2 Dec 2026: My Planned Care now serves full pages, wait tables
+    # included, to a plain request with a browser User-Agent. fastCRW is only
+    # used when a key is set.
+    if not FASTCRW_API_KEY:
+        req = urllib.request.Request(url, headers={"User-Agent": BROWSER_UA})
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            return resp.read().decode("utf-8", "replace")
     payload = json.dumps({"url": url, "formats": ["html"], "renderer": "lightpanda"}).encode()
     req = urllib.request.Request(
         f"{FASTCRW_ENDPOINT}/v1/scrape", data=payload,
@@ -106,13 +117,7 @@ def parse_specialties(soup: BeautifulSoup) -> list[dict]:
 
 
 def run(output_file: str = DEFAULT_OUTPUT):
-    if not FASTCRW_API_KEY:
-        sys.exit(
-            "FASTCRW_API_KEY is not set. Refusing to start: without it every "
-            "request is rejected and the run would write a file of nulls over "
-            "good data."
-        )
-    print(f"[Phase 0] fastCRW endpoint: {FASTCRW_ENDPOINT}", flush=True)
+    print(f"[Phase 0] fetch: {'fastCRW ' + FASTCRW_ENDPOINT if FASTCRW_API_KEY else 'direct'}", flush=True)
     print("[Phase 1] Fetching hospital index...", flush=True)
     hospital_urls = extract_hospital_urls(scrape_page(INDEX_URL))
     print(f"[Phase 1] Found {len(hospital_urls)} hospital URLs", flush=True)

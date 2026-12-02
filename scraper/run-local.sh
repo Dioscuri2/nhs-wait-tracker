@@ -50,21 +50,11 @@ if [ "${1:-}" = "--check" ]; then
   exit 0
 fi
 
-if [ -z "${FASTCRW_API_KEY:-}" ]; then
-  cat >&2 <<'EOF'
-
-FASTCRW_API_KEY is not set. Refusing to start: without it every request is
-rejected and ~500 pages of nulls would come back.
-
-    export FASTCRW_API_KEY=...
-
-The key that used to be committed in scraper/scraper.py is public in this
-repo's git history. Issue a new one rather than reusing it.
-EOF
-  exit 1
+# Without a key the scraper fetches My Planned Care directly (works as of
+# 2 Dec 2026). With a key it goes through fastCRW, so check that is up.
+if [ -n "${FASTCRW_API_KEY:-}" ]; then
+  check_endpoint
 fi
-
-check_endpoint
 
 say "Scraping. ~496 hospitals at a 2.5s delay, so this takes 25 minutes or more."
 python3 scraper/scraper.py --output "$NEW"

@@ -4,29 +4,19 @@ name: Scrape NHS wait times
 # from that file, so this is the upstream end of the pipeline that feeds every
 # wait figure on the site.
 #
-# THERE IS NO SCHEDULE HERE, ON PURPOSE
+# Runs weekly. Without FASTCRW_API_KEY the scraper reads My Planned Care
+# directly. A run from GitHub on 30 Dec 2026 (52858545812) passed
+# validate_scrape.py and matched a scrape from Dr Tosin's Mac row for row.
 #
-# The scraper needs fastCRW + Lightpanda, because My Planned Care sits behind
-# Cloudflare and plain requests are blocked. That stack runs on a local
-# machine, and a GitHub-hosted runner has nothing at 127.0.0.1:3000 - so a
-# cron here would fire monthly, fail, and send a failure email every time. The
-# repository already had enough of those.
+# If My Planned Care starts blocking GitHub, the validation step fails the run
+# and the published figures stay as they were. Do not loosen that step.
 #
-# So the scrape is a terminal job: scraper/run-local.sh, on the machine running
-# fastCRW. This workflow is kept for the day fastCRW is reachable from CI -
-# either a hosted endpoint in FASTCRW_ENDPOINT, or a self-hosted runner on the
-# fastCRW machine with `runs-on` changed to its label. Add `schedule:` back
-# then, and not before.
-#
-# Until then it only runs when someone presses the button, and the first step
-# says plainly why it stopped rather than half-scraping and committing nulls.
-#
-# Required secrets:
-#   FASTCRW_API_KEY   the scraper's fastCRW bearer token
-# Optional variables:
-#   FASTCRW_ENDPOINT  defaults to http://127.0.0.1:3000
+# Optional: secret FASTCRW_API_KEY and variable FASTCRW_ENDPOINT send the
+# requests through fastCRW instead.
 
 on:
+  schedule:
+    - cron: '17 1 * * 0' # Sunday 01:17 UTC, before shorter-wait's 04:00 sync
   workflow_dispatch:
 
 concurrency:
@@ -44,19 +34,19 @@ jobs:
     runs-on: ubuntu-latest
     # ~496 hospitals at a 2.5s delay is 21 minutes of waiting before any
     # fetch time, so the default 6h is far too loose to catch a hang.
-    timeout-minutes: 90
+    timeout-minutes: 150
 
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check the scraper can reach fastCRW
+      - name: Check fastCRW, if it is configured
         env:
           FASTCRW_API_KEY: ${{ secrets.FASTCRW_API_KEY }}
           FASTCRW_ENDPOINT: ${{ vars.FASTCRW_ENDPOINT }}
         run: |
           if [ -z "$FASTCRW_API_KEY" ]; then
-            echo "::error title=Missing secret::FASTCRW_API_KEY is not set. See the comment at the top of this workflow." >&2
-            exit 1
+            echo "No fastCRW key: reading My Planned Care directly."
+            exit 0
           fi
           ENDPOINT="${FASTCRW_ENDPOINT:-http://127.0.0.1:3000}"
           echo "Endpoint: $ENDPOINT"

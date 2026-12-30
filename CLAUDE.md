@@ -20,18 +20,15 @@ every commit since 31 May 2026 and should be disconnected rather than fixed.
 ## Running the scrape
 
 ```bash
-export FASTCRW_API_KEY=...            # required
+export FASTCRW_API_KEY=...            # optional: only to go through fastCRW
 ./scraper/run-local.sh --check        # is fastCRW alive? seconds, no scrape
 ./scraper/run-local.sh                # scrape, validate, stage
 ```
 
-It needs **fastCRW + Lightpanda** reachable at `FASTCRW_ENDPOINT` (default
-`http://127.0.0.1:3000`), because My Planned Care sits behind Cloudflare and
-plain requests are blocked. This is why the scrape is a terminal job on a local
-machine and **not** a scheduled CI job: a GitHub runner has nothing on
-localhost, so a cron would fail and email a failure every time. That is why
-`.github/workflows/scrape-wait-times.yml` is `workflow_dispatch` only. Do not
-add a `schedule:` back until fastCRW is reachable from CI.
+It reads My Planned Care directly when `FASTCRW_API_KEY` is not set, and through
+fastCRW when it is. `.github/workflows/scrape-wait-times.yml` runs it every
+Sunday from GitHub. `validate_scrape.py` stops a blocked or thinner scrape from
+being committed.
 
 A full run takes 25 minutes or more: ~496 hospitals at a 2.5s delay.
 
